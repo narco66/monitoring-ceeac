@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Spatie\Permission\Models\Role;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -51,7 +52,9 @@ test('email verification status is unchanged when the email address is unchanged
 });
 
 test('user can delete their account', function () {
+    Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
     $user = User::factory()->create();
+    $user->assignRole('Admin');
 
     $response = $this
         ->actingAs($user)
@@ -67,8 +70,24 @@ test('user can delete their account', function () {
     $this->assertNull($user->fresh());
 });
 
-test('correct password must be provided to delete account', function () {
+test('non admin cannot delete their account', function () {
     $user = User::factory()->create();
+
+    $response = $this
+        ->actingAs($user)
+        ->delete('/profile', [
+            'password' => 'password',
+        ]);
+
+    $response->assertForbidden();
+
+    $this->assertNotNull($user->fresh());
+});
+
+test('correct password must be provided to delete account', function () {
+    Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
+    $user = User::factory()->create();
+    $user->assignRole('Admin');
 
     $response = $this
         ->actingAs($user)
